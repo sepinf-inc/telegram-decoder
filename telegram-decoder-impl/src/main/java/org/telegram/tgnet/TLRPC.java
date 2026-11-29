@@ -21895,8 +21895,6 @@ public class TLRPC {
 
         private static User fromConstructor(int constructor) {
             switch (constructor) {
-                case TL_user_potato.constructor:
-                    return new TL_user_potato();
                 case TL_user.constructor:
                     return new TL_user();
                 case TL_user_layer218.constructor:
@@ -22055,35 +22053,6 @@ public class TLRPC {
             if (hasFlag(flags, FLAG_1)) {
                 max_id = stream.readInt32(exception);
             }
-        }
-    }
-
-    public static class TL_user_potato extends User {
-        public static final int constructor = 0xbcb626c1;
-
-        @SuppressWarnings("unused")
-        public void readParams(InputSerializedData stream, boolean exception) {
-            flags = stream.readInt32(exception);
-            flags2 = stream.readInt32(exception);
-            id = stream.readInt32(exception);
-
-            int unknownField = stream.readInt32(exception);
-            int unknownTimeStampField = stream.readInt32(exception);
-
-            if (hasFlag(flags, FLAG_1)) {
-                first_name = stream.readString(exception);
-            }
-            if (hasFlag(flags, FLAG_2)) {
-                last_name = stream.readString(exception);
-            }
-            if (hasFlag(flags, FLAG_3)) {
-                username = stream.readString(exception);
-            }
-            String trailData = stream.readString(exception);
-        }
-
-        public void serializeToStream(OutputSerializedData stream) {
-            // not implemented
         }
     }
 
@@ -59529,8 +59498,6 @@ public class TLRPC {
                     return new TL_legacy_message.TL_message_layer131();
                 case 0x85d6cbe2:
                     return new TL_legacy_message.TL_message_layer135();
-                case 0x41df7460: // potato
-                case 0x8c75c832: // potato
                 case TL_message.constructor:
                     return new TL_message();
                 case TL_legacy_message.TL_message_layer226.constructor:

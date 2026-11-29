@@ -33,12 +33,29 @@ Changes made to upstream files in `org/telegram/tgnet` (check them after each me
 - `ConnectionsManager.java` removed; `TextUtils.java` added.
 - `TLParseException.java`: UI debug notification in `doThrowOrLog` commented out (parse errors still throw
   when `exception` is true; `DecoderTelegram` relies on it to reject blobs it cannot fully decode).
-- `TLRPC.java`: PotatoChat support (`TL_user_potato` and message constructors
-  `0x41df7460`, `0x8c75c832`); `TranslateController` usage removed.
+- `TLObject.java`: `TLdeserialize` asks `PotatoTL.create` for the constructors it does not know (see
+  Potato Chat below).
+- `TLRPC.java`: `TranslateController` usage removed.
 - `tl/TL_stars.java`: `PaidReactionPrivacy.getDialogId()` returns `0`.
 - `tl/TL_stories.java`: `StoryPrivacyBottomSheet` usage removed.
 
 Prefer adding a stub over editing an upstream file: each edit is a future merge conflict.
+
+## Potato Chat
+
+Potato Chat (Java package `org.tato`) is a fork of Telegram for Android that keeps 32 bit ids and has its own
+constructors for messages, users, file locations and several media and service actions. They are all in
+`telegramdecoder.potato.PotatoTL`, outside the upstream code.
+
+The only hook is in `TLObject.TLdeserialize`: when the upstream dispatcher does not know a constructor, it asks
+`PotatoTL.create(type, constructor)`. This finds the Potato objects at any nesting level (e.g. the file location
+inside the photo sizes) with no change to `TLRPC.java`.
+
+The layouts were copied from the `readParams` methods of the decompiled app (TatoTalk 26112010); the comment
+of each class names the obfuscated app class. To add a constructor, find it in the dispatcher of the type in
+the decompiled `org.tato.tgnet.d0` (the equivalent of `TLRPC`) and add the class and its case to `PotatoTL`.
+
+Not supported: the media `0xeb8623b0` (rich url), `0x2f03b0ea` (game share) and `0x42439227` (payment).
 
 ## Upgrade
 

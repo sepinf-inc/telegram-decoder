@@ -98,6 +98,9 @@ public class TLObject {
             boolean exception
     ) {
         if (object == null) {
+            object = telegramdecoder.potato.PotatoTL.create(tClass, constructor); // telegram-decoder: Potato Chat
+        }
+        if (object == null) {
             TLParseException.doThrowOrLog(stream, tClass.getName(), constructor, exception);
             return null;
         }
