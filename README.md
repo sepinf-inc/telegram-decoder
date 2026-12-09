@@ -27,6 +27,17 @@ mvn clean install
   repository). Never edit it by hand.
 - `update_x.y.z`: branch where `DrKLO/Telegram` is merged into `main`.
 
+## Versioning
+
+- Patch (`x.y.Z`): only an update of the upstream code, or fixes that do not change `telegram-decoder-api`.
+- Minor (`x.Y.0`): changes in `telegram-decoder-api`.
+
+`telegram-decoder-impl` needs a `telegram-decoder-api` of the same minor version or newer: the API jar is shipped
+with IPED and the implementation is a plugin, so an implementation using API classes that IPED does not have fails
+to load (`NoClassDefFoundError`). For example, the plugin 1.1.x does not work with an IPED that ships the API 1.0.x.
+
+New methods of the API interfaces must be `default`, so that a newer API keeps working with older plugins.
+
 ## Local customizations
 
 Changes made to upstream files in `org/telegram/tgnet` (check them after each merge):
@@ -95,7 +106,9 @@ git merge DrKLO/Telegram
 ```
 
 4. Resolve the conflicts, keeping the upstream code and re-applying the local
-   customizations listed above. Before committing:
+   customizations listed above. A modify/delete conflict in `ConnectionsManager.java` is expected whenever
+   upstream changes it: keep it removed (`git rm telegram-decoder-impl/src/main/java/org/telegram/tgnet/ConnectionsManager.java`).
+   Before committing:
    - delete merge leftovers (`*.orig`, `*_BACKUP_*`, `*_BASE_*`, `*_LOCAL_*`, `*_REMOTE_*`):
      they break the build;
    - run `mvn clean compile`. For each new class referenced by upstream code
@@ -103,4 +116,10 @@ git merge DrKLO/Telegram
      under `telegram-decoder-impl/src/main/java`, keeping upstream values for
      flags/helpers used while parsing.
 
-5. Test with IPED, commit, push and open a pull request to `main`.
+5. Commit, push and test with IPED before opening a pull request to `main`:
+   - in the `pom.xml` of IPED, set `telegram.version` to the JitPack version of the branch, `<branch>-SNAPSHOT`
+     (a `/` in the branch name becomes `~`, e.g. `release~1.0.15-SNAPSHOT`);
+   - build IPED with `mvn -U`: JitPack may take some minutes to build a new commit and to point the snapshot to it;
+   - `target/release` of IPED is not cleaned between builds: delete the previous `telegram-decoder-impl-*.jar` from
+     `target/release/plugins`, or two versions of the plugin will be there;
+   - process an Android extraction with Telegram and check the chats.
