@@ -11,6 +11,7 @@ import java.sql.Connection;
 import java.sql.DriverManager;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Date;
 import java.util.List;
 import java.util.Map;
@@ -23,8 +24,11 @@ import org.telegram.tgnet.TLRPC.MessageExtendedMedia;
 
 import dpf.ap.gpinf.interfacetelegram.ContactInterface;
 import dpf.ap.gpinf.interfacetelegram.DecoderTelegramInterface;
+import dpf.ap.gpinf.interfacetelegram.ForwardData;
 import dpf.ap.gpinf.interfacetelegram.MessageInterface;
 import dpf.ap.gpinf.interfacetelegram.PhotoData;
+import dpf.ap.gpinf.interfacetelegram.ReactionData;
+import dpf.ap.gpinf.interfacetelegram.ReplyData;
 
 /**
  *
@@ -293,6 +297,119 @@ public class DecoderTelegram implements DecoderTelegramInterface{
     }
 
     
+
+    /** Flag "my" of messagePeerReaction, not read by the app sources. */
+    private static final int PEER_REACTION_MY = 1 << 2;
+
+    /** Peer as a dialog id: user id, or minus chat/channel id. 0 when absent. */
+    private static long peerId(TLRPC.Peer peer) {
+        if (peer == null) {
+            return 0;
+        }
+        if (peer.user_id != 0) {
+            return peer.user_id;
+        }
+        if (peer.chat_id != 0) {
+            return -peer.chat_id;
+        }
+        return -peer.channel_id;
+    }
+
+    private static Date toDate(int seconds) {
+        return seconds == 0 ? null : Date.from(Instant.ofEpochSecond(seconds));
+    }
+
+    private static Reaction newReaction(TLRPC.Reaction r, int count, long peerId, Date date, boolean fromMe) {
+        if (r instanceof TLRPC.TL_reactionEmoji) {
+            return new Reaction(((TLRPC.TL_reactionEmoji) r).emoticon, 0, false, count, peerId, date, fromMe);
+        }
+        if (r instanceof TLRPC.TL_reactionCustomEmoji) {
+            return new Reaction(null, ((TLRPC.TL_reactionCustomEmoji) r).document_id, false, count, peerId, date, fromMe);
+        }
+        if (r instanceof TLRPC.TL_reactionPaid) {
+            return new Reaction(null, 0, true, count, peerId, date, fromMe);
+        }
+        return null;
+    }
+
+    private static boolean sameReaction(ReactionData a, ReactionData b) {
+        return a.isPaid() == b.isPaid() && a.getCustomEmojiId() == b.getCustomEmojiId()
+                && (a.getEmoji() == null ? b.getEmoji() == null : a.getEmoji().equals(b.getEmoji()));
+    }
+
+    /**
+     * Known reactors first (recent reactions and paid reaction senders), then, for each reaction, the count not
+     * covered by them, as entries without a peer.
+     */
+    @Override
+    public List<ReactionData> getReactions() {
+        if (m == null || m.reactions == null) {
+            return Collections.emptyList();
+        }
+        final List<ReactionData> list = new ArrayList<>();
+        for (TLRPC.MessagePeerReaction pr : m.reactions.recent_reactions) {
+            final Reaction r = newReaction(pr.reaction, 1, peerId(pr.peer_id), toDate(pr.date), (pr.flags & PEER_REACTION_MY) != 0);
+            if (r != null) {
+                list.add(r);
+            }
+        }
+        for (TLRPC.MessageReactor mr : m.reactions.top_reactors) {
+            if (mr.count > 0) {
+                list.add(new Reaction(null, 0, true, mr.count, mr.anonymous ? 0 : peerId(mr.peer_id), null, mr.my));
+            }
+        }
+        final int known = list.size();
+        for (TLRPC.ReactionCount rc : m.reactions.results) {
+            final Reaction total = newReaction(rc.reaction, rc.count, 0, null, false);
+            if (total == null) {
+                continue;
+            }
+            int remaining = rc.count;
+            boolean mine = false;
+            for (int i = 0; i < known; i++) {
+                final ReactionData r = list.get(i);
+                if (sameReaction(r, total)) {
+                    remaining -= r.getCount();
+                    mine |= r.isFromMe();
+                }
+            }
+            if ((rc.chosen || (rc.flags & 1) != 0) && !mine && remaining > 0) {
+                list.add(newReaction(rc.reaction, 1, 0, null, true));
+                remaining--;
+            }
+            if (remaining > 0) {
+                list.add(newReaction(rc.reaction, remaining, 0, null, false));
+            }
+        }
+        return list;
+    }
+
+    @Override
+    public ForwardData getForward() {
+        if (m == null || m.fwd_from == null) {
+            return null;
+        }
+        final TLRPC.MessageFwdHeader f = m.fwd_from;
+        return new Forward(peerId(f.from_id), emptyToNull(f.from_name), emptyToNull(f.post_author), toDate(f.date));
+    }
+
+    @Override
+    public ReplyData getReply() {
+        if (m == null || m.reply_to == null) {
+            return null;
+        }
+        final TLRPC.MessageReplyHeader r = m.reply_to;
+        final long peer = peerId(r.reply_to_peer_id != null ? r.reply_to_peer_id : r.peer);
+        final String quote = emptyToNull(r.quote_text);
+        if (r.reply_to_msg_id == 0 && r.story_id == 0 && quote == null) {
+            return null;
+        }
+        return new Reply(r.reply_to_msg_id, peer, quote, r.story_id);
+    }
+
+    private static String emptyToNull(String s) {
+        return s == null || s.isEmpty() ? null : s;
+    }
 
     @Override
     public List<String> getDocumentNames() {
