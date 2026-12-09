@@ -4,8 +4,8 @@ Telegram decoder plugin used by the [IPED](https://github.com/sepinf-inc/IPED) p
 to parse the serialized objects (blobs) stored in the database of Telegram for Android.
 
 The parsing code is the `org.telegram.tgnet` package copied from the official client
-[DrKLO/Telegram](https://github.com/DrKLO/Telegram), compiled against minimal stubs of
-the Android/app classes it depends on.
+[TelegramMessenger/Telegram-Android](https://github.com/TelegramMessenger/Telegram-Android)
+(formerly `DrKLO/Telegram`), compiled against minimal stubs of the Android/app classes it depends on.
 
 Modules and licenses:
 
@@ -23,8 +23,9 @@ mvn clean install
 ## Branches
 
 - `main`: released code (upstream `tgnet` + local customizations).
-- `DrKLO/Telegram`: pristine copy of upstream `tgnet`. Never edit it by hand.
-- `update_1.0.x`: branch where `DrKLO/Telegram` is merged into `main`.
+- `DrKLO/Telegram`: pristine copy of upstream `tgnet` (the branch keeps the former name of the upstream
+  repository). Never edit it by hand.
+- `update_x.y.z`: branch where `DrKLO/Telegram` is merged into `main`.
 
 ## Local customizations
 
@@ -63,7 +64,7 @@ Not supported: the media `0xeb8623b0` (rich url), `0x2f03b0ea` (game share) and 
 
 ```sh
 cd ..
-git clone https://github.com/DrKLO/Telegram.git   # or: cd Telegram && git pull origin master
+git clone https://github.com/TelegramMessenger/Telegram-Android.git Telegram   # or: cd Telegram && git pull origin master
 cd Telegram
 grep -E 'APP_VERSION_(NAME|CODE)' gradle.properties  # version for the commit message
 git log -1 --format=%h                               # commit for the commit message
@@ -80,16 +81,16 @@ rm -rf telegram-decoder-impl/src/main/java/org/telegram/tgnet/*
 cp -r ../Telegram/TMessagesProj/src/main/java/org/telegram/tgnet/* telegram-decoder-impl/src/main/java/org/telegram/tgnet/
 
 git add -A
-git commit -m "update to x.x.x (xxxx) DrKLO/Telegram@xxxxxxx"
+git commit -m "update to x.x.x (xxxx) TelegramMessenger/Telegram-Android@xxxxxxx"
 git push origin DrKLO/Telegram
 ```
 
-3. Merge it into a new branch and set the version `1.0.xx-SNAPSHOT` in the three `pom.xml`:
+3. Merge it into a new branch and set the version `x.y.z-SNAPSHOT` in the three `pom.xml`:
 
 ```sh
 git checkout main
 git pull origin main
-git checkout -b update_1.0.xx
+git checkout -b update_x.y.z
 git merge DrKLO/Telegram
 ```
 
